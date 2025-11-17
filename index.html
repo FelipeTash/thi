@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Thide</title>
+  <link rel="icon" type="image/x-icon" href="/icon.ico">
+  <style>
+    body {
+      font-family: Tahoma, Verdana, sans-serif;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+    }
+
+    #container {
+      width: min(900px, 95vw - 24px);
+      height: min(720px, 95vh);
+      display: flex;
+      background: rgba(255, 255, 255, 0.75);
+      border: 2px solid #6a8dff;
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.3);
+      backdrop-filter: blur(8px);
+    }
+
+    #lista-chats {
+      width: 220px;
+      background: rgba(240, 245, 255, 0.9);
+      border-right: 2px solid #6a8dff;
+      border-top-left-radius: 12px;
+      border-bottom-left-radius: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #lista-chats h2 {
+      text-align: center;
+      font-size: 16px;
+      background: linear-gradient(to right, #6a8dff, #4a6ce0);
+      color: white;
+      padding: 8px;
+      border-top-left-radius: 10px;
+      margin: 0;
+    }
+
+    #chats {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .chat-item {
+      background: #fff;
+      border: 1px solid #b0c4ff;
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: 0.2s;
+      user-select: none;
+    }
+
+    .chat-item:hover {
+      background: #eaf0ff;
+    }
+
+    .chat-item.ativo {
+      background: #d8e4ff;
+      border-color: #6a8dff;
+      font-weight: bold;
+    }
+
+    #acoes {
+      padding: 8px;
+      border-top: 1px solid #6a8dff;
+      display: flex;
+      gap: 6px;
+    }
+
+    #acoes button {
+      flex: 1;
+      border: 1px solid #4a6ce0;
+      border-radius: 6px;
+      background: linear-gradient(to bottom, #6a8dff, #4a6ce0);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 6px;
+      font-size: 13px;
+    }
+
+    #janela {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #titulo {
+      background: linear-gradient(to right, #6a8dff, #4a6ce0);
+      padding: 8px 12px;
+      color: white;
+      font-weight: bold;
+      border-top-right-radius: 10px;
+      box-shadow: inset 0 -2px 4px rgba(0,0,0,0.2);
+    }
+
+    #chat {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.2);
+      border-bottom: 2px solid #6a8dff;
+      font-size: 14px;
+      scroll-behavior: smooth;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .msg {
+      margin: 8px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      max-width: 70%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      opacity: 0;
+      transform: translateY(10px);
+      animation: aparecer 0.25s ease forwards;
+      word-break: break-word;
+    }
+
+    @keyframes aparecer {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .user {
+      background: linear-gradient(to bottom, #d8f0ff, #a6d9ff);
+      align-self: flex-end;
+    }
+
+    .bot {
+      background: linear-gradient(to bottom, #f1f1f1, #d9d9d9);
+      border: 1px solid #b0b0b0;
+      align-self: flex-start;
+    }
+
+    #digitando {
+      font-style: italic;
+      color: #444;
+      opacity: 0.7;
+      margin: 4px 12px;
+      display: none;
+    }
+
+    #input-area {
+      display: flex;
+      padding: 8px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, #f0f6ff, #ffffff);
+      border-bottom-right-radius: 10px;
+    }
+
+    input {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #6a8dff;
+      border-radius: 6px;
+      outline: none;
+      font-size: 14px;
+      background: #ffffffcc;
+    }
+
+    button.enviar {
+      margin-left: 6px;
+      padding: 8px 14px;
+      border: 1px solid #4a6ce0;
+      border-radius: 6px;
+      background: linear-gradient(to bottom, #6a8dff, #4a6ce0);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
+    }
+
+    button.enviar:hover {
+      background: linear-gradient(to bottom, #7b9cff, #5a7df0);
+    }
+
+    .small {
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+<script>
+  // Lista de imagens (randomiza no carregamento e troca a cada 30s)
+  const imagensFundo = [
+    "https://images.unsplash.com/photo-1560559383-338dc7faf062?fm=jpg&q=60&w=3000",
+    "https://wallpapers.com/images/hd/washington-green-wheat-fields-52eu9knnc9xqoc0l.jpg",
+    "https://images.unsplash.com/photo-1604223190546-a43e4c7f29d7?fm=jpg&q=60&w=3000&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8cGFpc2FnZW0lMjBkYSUyMG1vbnRhbmhhfGVufDB8fDB8fHww",
+    "https://c.pxhere.com/photos/70/67/tree_field_barn_orchard_prairie-144.jpg!d",
+    "https://c.pxhere.com/images/3d/c2/9b11aca59d244131b1d61b7c78f7-1578923.jpg!d",
+    "https://c.pxhere.com/photos/b6/c8/landscape_meadow_tree_sky_nature_grass_clouds_summer-802480.jpg!d",
+    "https://c.pxhere.com/photos/cd/17/fields_agriculture_field_oilseed_rape_yellow_away_sky_lane-1246789.jpg!d",
+    "https://c.pxhere.com/photos/f6/30/field_away_summer_sky_clouds_lane_landscape-1018450.jpg!d"
+  ];
+  function aplicarFundoAleatorio() {
+    document.body.style.backgroundImage =
+      `url('${imagensFundo[Math.floor(Math.random() * imagensFundo.length)]}')`;
+  }
+  aplicarFundoAleatorio();
+  setInterval(aplicarFundoAleatorio, 30000); // troca a cada 30s
+</script>
+
+  <div id="container">
+    <div id="lista-chats">
+      <h2>Conversas</h2>
+      <div id="chats"></div>
+      <div id="acoes">
+        <button onclick="novoChat()">Novo</button>
+        <button onclick="deletarChat()">Excluir</button>
+      </div>
+    </div>
+
+    <div id="janela">
+      <div id="titulo">Converse com Thide.</div>
+      <div id="chat"></div>
+      <div id="digitando">Thide está digitando...</div>
+      <div id="input-area">
+        <input type="text" id="mensagem" placeholder="Digite sua mensagem...">
+        <button class="enviar" onclick="enviar()">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /* -------------------------
+     Estruturas iniciais
+     ------------------------- */
+  let respostas = [];
+  let chatAtual = null;
+  let todosChats = JSON.parse(localStorage.getItem("chatsThide") || "{}");
+
+  const chat = document.getElementById("chat");
+  const input = document.getElementById("mensagem");
+  const digitando = document.getElementById("digitando");
+  const lista = document.getElementById("chats");
+  
+  /* -------------------------
+     Funções de Chat
+     ------------------------- */
+  function salvarChats() {
+    localStorage.setItem("chatsThide", JSON.stringify(todosChats));
+  }
+
+  function atualizarLista() {
+    lista.innerHTML = "";
+    Object.keys(todosChats).forEach(id => {
+      const div = document.createElement("div");
+      div.textContent = todosChats[id].nome;
+      div.classList.add("chat-item");
+      if (id === chatAtual) div.classList.add("ativo");
+      div.onclick = () => abrirChat(id);
+      lista.appendChild(div);
+    });
+  }
+
+  function novoChat(nome) {
+    const nomeFinal = nome || prompt("Nome do novo chat:");
+    if (!nomeFinal) return;
+    const id = "chat_" + Date.now();
+    todosChats[id] = { nome: nomeFinal, mensagens: [] };
+    chatAtual = id;
+    salvarChats();
+    atualizarLista();
+    carregarChat();
+  }
+
+  function deletarChat() {
+    if (!chatAtual) return alert("Nenhum chat selecionado.");
+    if (confirm("Tem certeza que deseja excluir este chat?")) {
+      delete todosChats[chatAtual];
+      chatAtual = null;
+      salvarChats();
+      atualizarLista();
+      chat.innerHTML = "";
+    }
+  }
+
+  function abrirChat(id) {
+    chatAtual = id;
+    atualizarLista();
+    carregarChat();
+  }
+
+  function carregarChat() {
+    chat.innerHTML = "";
+    if (!chatAtual || !todosChats[chatAtual]) return;
+    todosChats[chatAtual].mensagens.forEach(m => adicionarMensagem(m.texto, m.classe, false));
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function adicionarMensagem(texto, classe, salvar = true) {
+    const msg = document.createElement("div");
+    msg.textContent = texto;
+    msg.classList.add("msg", classe);
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+
+    if (salvar && chatAtual && todosChats[chatAtual]) {
+      todosChats[chatAtual].mensagens.push({ texto, classe });
+      salvarChats();
+    }
+  }
+
+  /* -------------------------
+     Funções de Pré-Processamento
+     ------------------------- */
+  function normalizarTexto(txt) {
+    return txt.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[.,!;:()"'`[\]{}<>@#$%^&*_+=\\/´|~]/g, "")
+      .toLowerCase().trim();
+  }
+
+  function expandirAbreviacoes(texto) {
+    const dicionario = {
+      "vc": "você", "vcs": "vocês", "blz": "beleza", "td": "tudo", "tds": "todos",
+      "q": "que", "pq": "porque", "obg": "obrigado", "obgda": "obrigado", "tmj": "tamo junto",
+      "flw": "tchau", "msg": "mensagem", "hj": "hoje", "fds": "fim de semana",
+      "dps": "depois", "cmg": "comigo", "tb": "também", "blza": "beleza",
+      "td bem": "tudo bem", "tudo bom": "tudo bem", "oi": "ola", "opa": "ola",
+      "tu": "voce", "qnd": "quando", "nd": "nada", "vlw": "obrigado", "por nada": "de nada", 
+      "denada": "de nada", "obrigada": "obrigado"
+    };
+    let resultado = texto;
+    for (let [a, c] of Object.entries(dicionario)) {
+      resultado = resultado.replace(new RegExp(`\\b${a}\\b`, "gi"), c);
+    }
+    return resultado;
+  }
+  
+  // Normaliza tokens removendo acentos e conectores
+  function tokenizarNumeroPt(texto) {
+    texto = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    // separa por espaços e por "e"
+    const partes = texto.split(/\s+(?:e\s+)?/g).map(p => p.replace(/[^a-z0-9-]/g,"")).filter(Boolean);
+    return partes;
+  }
+
+  // Converte uma sequência de tokens (por extenso) para número
+  function palavrasParaNumero(frase) {
+    const tokens = tokenizarNumeroPt(frase);
+    if (!tokens.length) return null;
+
+    let total = 0;
+    let grupo = 0; // acumula até a próxima escala (mil, milhão, ...)
+    let anyMatched = false;
+
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+
+      if (UNIDADES.hasOwnProperty(t)) {
+        grupo += UNIDADES[t];
+        anyMatched = true;
+        continue;
+      }
+
+      if (DEZENAS.hasOwnProperty(t)) {
+        grupo += DEZENAS[t];
+        anyMatched = true;
+        continue;
+      }
+
+      if (CENTENAS.hasOwnProperty(t)) {
+        // 'cem' é exatamente 100, 'cento e ...' também tratado como 100 + ...
+        grupo += CENTENAS[t];
+        anyMatched = true;
+        continue;
+      }
+
+      // casos compostos como 'vinte e cinco' já separados por tokenizarNumeroPt
+      // Tratamento de dezenas compostas com hífen (vinte-e-cinco)
+      if (t.includes("-")) {
+        const sub = t.split("-").map(s => s.trim()).filter(Boolean);
+        let subVal = 0;
+        for (let s of sub) {
+          if (UNIDADES[s]) subVal += UNIDADES[s];
+          else if (DEZENAS[s]) subVal += DEZENAS[s];
+          else if (CENTENAS[s]) subVal += CENTENAS[s];
+          else { subVal = null; break; }
+        }
+        if (subVal !== null) { grupo += subVal; anyMatched = true; continue; }
+      }
+
+      // Escalas (multiplicadores)
+      const escKey = Object.keys(ESCALAS).find(k => k === t);
+      if (escKey) {
+        const escalaVal = ESCALAS[escKey];
+        anyMatched = true;
+        if (grupo === 0) {
+          // ex: "mil" significa 1 * 1000
+          total += escalaVal;
+        } else {
+          total += grupo * escalaVal;
+        }
+        grupo = 0;
+        continue;
+      }
+
+      // "e" ou conectores já foram removidos; se token não reconhecido, falha
+      return null;
+    }
+
+    return anyMatched ? total + grupo : null;
+  }
+
+  /* =========================
+     Avaliador de expressões matemáticas (shunting-yard + RPN)
+     ========================= */
+  function tokenizeExpression(expr) {
+    let i = 0, tokens = [];
+    expr = expr.replace(/\s+/g, '');
+    while (i < expr.length) {
+      const ch = expr[i];
+      if (/[0-9.]/.test(ch)) {
+        let num = ch; i++;
+        while (i < expr.length && /[0-9.]/.test(expr[i])) { num += expr[i]; i++; }
+        tokens.push({ type: 'number', value: parseFloat(num) });
+        continue;
+      }
+      if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '^') {
+        tokens.push({ type: 'op', value: ch });
+        i++; continue;
+      }
+      if (ch === '(' || ch === ')') {
+        tokens.push({ type: 'paren', value: ch });
+        i++; continue;
+      }
+      // caractere inválido
+      return null;
+    }
+    return tokens;
+  }
+
+  const PRECED = { '+': 2, '-': 2, '*': 3, '/': 3, '^': 4 };
+  const RIGHT_ASSOC = { '^': true };
+
+  function toRPN(tokens) {
+    const output = [];
+    const ops = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t.type === 'number') {
+        output.push(t);
+      } else if (t.type === 'op') {
+        // tratamento de sinal unário
+        if (t.value === '-' && (i === 0 || (tokens[i-1].type === 'op' || (tokens[i-1].type === 'paren' && tokens[i-1].value === '(')))) {
+          // transforma unary - em uma operação unária (por exemplo, -u) para o RPN
+          // NOTA: Para simplificar e evitar mudar evalRPN, vamos usar a abordagem de injetar 0
+          // Essa lógica foi movida para avaliarExpressaoSegura para pré-processar os tokens
+          // Aqui, apenas lidamos com operadores binários:
+          
+          while (ops.length) {
+            const top = ops[ops.length-1];
+            if (top === '(') break;
+            const topOp = top.replace('u','');
+            if ((RIGHT_ASSOC[t.value] && PRECED[t.value] < PRECED[topOp]) ||
+                (!RIGHT_ASSOC[t.value] && PRECED[t.value] <= PRECED[topOp])) {
+              output.push({ type: 'op', value: ops.pop() });
+            } else break;
+          }
+          ops.push(t.value);
+        } else {
+             while (ops.length) {
+              const top = ops[ops.length-1];
+              if (top === '(') break;
+              const topOp = top.replace('u','');
+              if ((RIGHT_ASSOC[t.value] && PRECED[t.value] < PRECED[topOp]) ||
+                  (!RIGHT_ASSOC[t.value] && PRECED[t.value] <= PRECED[topOp])) {
+                output.push({ type: 'op', value: ops.pop() });
+              } else break;
+            }
+            ops.push(t.value);
+        }
+      } else if (t.type === 'paren') {
+        if (t.value === '(') ops.push('(');
+        else {
+          // ')'
+          while (ops.length && ops[ops.length-1] !== '(') {
+            output.push({ type: 'op', value: ops.pop() });
+          }
+          if (!ops.length) return null; // parêntese mismatched
+          ops.pop(); // remove '('
+        }
+      }
+    }
+    while (ops.length) {
+      const op = ops.pop();
+      if (op === '(' || op === ')') return null;
+      output.push({ type: 'op', value: op });
+    }
+    return output;
+  }
+
+  function evalRPN(rpn) {
+    const stack = [];
+    for (let t of rpn) {
+      if (t.type === 'number') stack.push(t.value);
+      else if (t.type === 'op') {
+        const op = t.value;
+        // Já que unários são tratados injetando 0 em avaliarExpressaoSegura, aqui é só binário.
+        if (stack.length < 2) return null;
+        const b = stack.pop();
+        const a = stack.pop();
+        let res;
+        if (op === '+') res = a + b;
+        else if (op === '-') res = a - b;
+        else if (op === '*') res = a * b;
+        else if (op === '/') {
+          if (b === 0) return { error: "Divisão por zero" };
+          res = a / b;
+        }
+        else if (op === '^') res = Math.pow(a, b);
+        else return null;
+        stack.push(res);
+      }
+    }
+    if (stack.length !== 1) return null;
+    return stack[0];
+  }
+
+  function avaliarExpressaoSegura(expr) {
+    if (!/^[0-9+\-*/^().\s]+$/.test(expr)) return null;
+    const tokens = tokenizeExpression(expr);
+    if (!tokens) return null;
+
+    // Tratamento de sinal unário (-) convertendo -5 em (0-5)
+    const normalized = [];
+    for (let i=0;i<tokens.length;i++) {
+      const t = tokens[i];
+      if (t.type === 'op' && t.value === '-') {
+        if (i === 0 || (tokens[i-1].type === 'op' || (tokens[i-1].type === 'paren' && tokens[i-1].value === '('))) {
+          normalized.push({ type: 'number', value: 0 });
+          normalized.push(t);
+          continue;
+        }
+      }
+      normalized.push(t);
+    }
+    
+    const rpn = toRPN(normalized);
+    if (!rpn) return null;
+    const res = evalRPN(rpn);
+    if (res && typeof res === 'object' && res.error) return res.error;
+    return res;
+  }
+
+  /* -------------------------
+     Detecta se string é uma expressão matemática simples
+     ------------------------- */
+  function pareceExpressaoMatematica(texto) {
+    // se contém ao menos um dígito e um operador, e não contém letras
+    const trimmed = texto.trim();
+    if (!/[0-9]/.test(trimmed)) return false;
+    // detectar presença de letras -> false
+    if (/[a-zA-ZÀ-ÿ]/.test(trimmed)) return false;
+    // se tem caracteres válidos apenas, e ao menos um operador
+    return /^[0-9+\-*/^().\s]+$/.test(trimmed) && /[+\-*/^]/.test(trimmed);
+  }
+
+  /* =========================
+     Comandos extras e respostas naturais
+     ========================= */
+  const piadas = [
+    "Por que o livro foi ao médico? Porque tinha muitas páginas em branco.",
+    "O que a panela falou para o fogo? Você me aquece.",
+    "Por que o matemático levou uma escada para a aula? Para subir de nível."
+  ];
+
+  function respostaAleatoria(lista) {
+    return lista[Math.floor(Math.random() * lista.length)];
+  }
+
+  function comandosEspeciais(lower) {
+    if (/\b(hora|horario|que horas)\b/.test(lower)) {
+      const now = new Date();
+      return `Agora são ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}.`;
+    }
+    if (/\b(data|que dia|qual a data)\b/.test(lower)) {
+      const now = new Date();
+      return `Hoje é ${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}.`;
+    }
+    if (/\b(clima|tempo|como esta o tempo)\b/.test(lower)) {
+      // clima fictício simples
+      const conds = ["Ensolarado", "Nublado", "Chuvoso", "Parcialmente nublado", "Ventoso"];
+      const t = 15 + Math.floor(Math.random()*15);
+      return `${respostaAleatoria(conds)} — aproximadamente ${t}°C.`;
+    }
+    if (/\b(piada|conte uma piada|me conta uma piada)\b/.test(lower)) {
+      return respostaAleatoria(piadas);
+    }
+    return null;
+  }
+
+  /* =========================
+     Função principal de análise de mensagens
+     ========================= */
+function analisarMensagem(mensagem) {
+    const orig = mensagem.trim(); // Texto original
+    let texto = expandirAbreviacoes(mensagem);
+    
+    // --- 1. Conversão de Números por Extenso ---
+    const textoPreConversao = texto;
+    const conversaoOcorreu = textoPreConversao !== texto;
+    
+    const lower = normalizarTexto(texto);
+
+    // 1.1. Comandos especiais (hora, data, clima, piada)
+    const cmd = comandosEspeciais(lower);
+    if (cmd) return cmd;
+    
+    // 1.2. Regras para Expressões Matemáticas
+    // NOTA: O restante da avaliação de expressões matemáticas deve estar aqui.
+    const exprMatch = texto.match(/[0-9+\-*/^().\s]+/g);
+    if (exprMatch) {
+      // Exemplo:
+      for (let candidate of exprMatch) {
+        if (pareceExpressaoMatematica(candidate)) {
+          const res = avaliarExpressaoSegura(candidate);
+          if (res === null || (typeof res === 'object' && res.error)) continue;
+          const resposta = (Number.isFinite(res) && Math.floor(res) !== res) ? parseFloat(res.toFixed(6)) : res;
+          return `Resultado: ${resposta}`;
+        }
+      }
+    }
+
+    // --- 2. Detecta Números Soltos (LÓGICA DE DIFERENCIAÇÃO) ---
+    const numeros = lower.match(/\d+/g);
+    
+    // Lógica para *só* assumir que é um número solto se a conversão ocorreu
+    // E o número é o único conteúdo da mensagem (ignorando o que não é dígito).
+    if (conversaoOcorreu && numeros && numeros.length === 1 && lower.trim() === numeros[0]) {
+        // Ex: Usuário: "uma". Converte: "1". Normaliza: "1". Matched: SIM.
+        return `Este é o número que você mandou: ${numeros[0]}?`;
+    }
+
+    if (numeros && numeros.length > 0) {
+        // Se a mensagem contém números, mas também mais texto, tenta operações simples:
+        if (/\b(soma|somar|some|adiciona|adicionar|mais)\b/.test(lower) && numeros.length >= 2) {
+            const nums = numeros.map(n => Number(n));
+            const s = nums.reduce((a,b)=>a+b,0);
+            return `A soma de ${nums.join(' e ')} é ${s}.`;
+        }
+        if (/\b(subtrai|subtrair|menos|subtracao|subtração)\b/.test(lower) && numeros.length >= 2) {
+            const nums = numeros.map(n => Number(n));
+            const s = nums[0] - nums[1]; 
+            return `A subtração de ${nums[0]} por ${nums[1]} é ${s}.`;
+        }
+        // Se for um número com texto (e.g., "eu quero 5 bananas"), ele ignora esta regra
+        // e cai no fallback da lista.txt para tentar encontrar a palavra-chave.
+    }
+
+    // --- 3. Fallback: procura palavras-chave no arquivo lista.txt
+    // 3.5. Verificação de Correspondência Exata (Melhorando a precisão)
+    for (let item of respostas) {
+      // A chave de item.chaves[0] é a frase completa da sua lista (ex: "uma pergunta")
+      const chaveNormalizada = item.chaves[0]; 
+      
+      if (lower === chaveNormalizada) {
+        const opc = item.respostas[Math.floor(Math.random() * item.respostas.length)];
+        const varia = [ opc, opc + " :)", opc, opc, opc + " ;)", opc + " :D", opc + " 😊", opc ];
+        return respostaAleatoria(varia);
+      }
+    }
+
+    // --- 4. Fallback final: sugestão mais natural
+    const naoEntendi = [
+      "Não entendi. Pode reformular?",
+      "Desculpe, não captei. Tente dizer de outra forma.",
+      "Pode tentar explicar de outro jeito?",
+      "Hmm, não entendi bem. Pode dizer de outra forma?"
+    ];
+    return respostaAleatoria(naoEntendi);
+}
+
+  /* -------------------------
+     Envio de mensagem
+     ------------------------- */
+  function enviar() {
+    const textoRaw = input.value.trim();
+    if (!textoRaw) return;
+    
+    // Cria chat automaticamente se não houver chat ativo
+    if (!chatAtual) {
+      const nome = textoRaw.slice(0, 40).replace(/\s+/g, ' ').trim();
+      novoChat(nome || "Chat " + new Date().toISOString());
+    }
+    adicionarMensagem("Você: " + textoRaw, "user");
+
+    input.value = "";
+    digitando.style.display = "block";
+
+    // Calcula resposta de forma pseudo-assíncrona
+    setTimeout(() => {
+      digitando.style.display = "none";
+      const resposta = analisarMensagem(textoRaw);
+      adicionarMensagem("Thide: " + resposta, "bot");
+    }, 600 + Math.random() * 700);
+  }
+
+  input.addEventListener("keypress", e => {
+    if (e.key === "Enter") enviar();
+  });
+
+  /* -------------------------
+     Carrega lista.txt (compatibilidade) - Mantido, requer lista.txt
+     ------------------------- */
+    fetch("lista.txt")
+      .then(resp => resp.text())
+      .then(txt => {
+        respostas = [];
+        txt.split("\n").forEach(l => {
+          const linha = l.trim();
+          if (!linha || linha.startsWith("#") || linha.startsWith("//")) return;
+          const idx = linha.indexOf(":");
+          if (idx === -1) return;
+          const chaves = linha.slice(0, idx);
+          const valor = linha.slice(idx + 1);
+          const listaChaves = chaves.split(",").map(k => normalizarTexto(k)).filter(Boolean);
+          const opcoes = valor.split("|").map(v => v.trim()).filter(Boolean);
+          if (listaChaves.length && opcoes.length)
+            respostas.push({ chaves: listaChaves, respostas: opcoes });
+        });
+      })
+      .catch(() => { 
+        respostas = []; 
+      });
+
+  // Atualiza UI inicial
+  atualizarLista();
+  // carrega primeiro chat automaticamente se existir
+  const primeiro = Object.keys(todosChats)[0];
+  if (primeiro) abrirChat(primeiro);
+
+</script>
+</body>
+</html>
